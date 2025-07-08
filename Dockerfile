@@ -1,16 +1,21 @@
-FROM python:latest
+FROM alpine:latest
 
-WORKDIR /claude-code-proxy
+RUN apk add --no-cache \
+    python3 \
+    py3-pip \
+    curl \
+    rust \
+    cargo
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+COPY . /app
+WORKDIR /app
+RUN /bin/sh -lc "uv sync"
 
-# Copy package specifications
-COPY pyproject.toml uv.lock ./
+ENV PREFERRED_PROVIDER=ollama
+ENV BIG_MODEL=llama4:maverick
+ENV SMALL_MODEL=llama4:scout
+ENV PORT=8080
+EXPOSE ${PORT}
 
-# Install uv and project dependencies
-RUN pip install --upgrade uv && uv sync --locked
-
-# Copy project code to current directory
-COPY . .
-
-# Start the proxy
-EXPOSE 8082
-CMD uv run uvicorn server:app --host 0.0.0.0 --port 8082 --reload
+ENTRYPOINT [ "/bin/sh", "-lc" ]
+CMD [ "uv run -v uvicorn server:app --host 0.0.0.0 --port ${PORT} --access-log --proxy-headers --log-config logging.yaml" ]
